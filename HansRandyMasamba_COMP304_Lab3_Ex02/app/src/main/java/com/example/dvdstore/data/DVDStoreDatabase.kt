@@ -6,32 +6,34 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.dvdstore.models.CartItem
-import com.example.dvdstore.models.DVD
+import com.example.dvdstore.models.Movie
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 @Database(
-    entities = [DVD::class, CartItem::class],
-    version = 1,
+    entities = [Movie::class, CartItem::class],
+    version = 2,
     exportSchema = false
 )
-abstract class DVDStoreDatabase : RoomDatabase() {
+abstract class MovieDatabase : RoomDatabase() {
     
-    abstract fun dvdDao(): DVDDao
+    abstract fun movieDao(): MovieDao
     abstract fun cartDao(): CartDao
     
     companion object {
         @Volatile
-        private var INSTANCE: DVDStoreDatabase? = null
+        private var INSTANCE: MovieDatabase? = null
         
-        fun getDatabase(context: Context): DVDStoreDatabase {
+        fun getDatabase(context: Context): MovieDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
-                    DVDStoreDatabase::class.java,
-                    "dvd_store_database"
+                    MovieDatabase::class.java,
+                    "movie_collection_database"
                 )
+                    .fallbackToDestructiveMigration()
                     .addCallback(DatabaseCallback())
                     .build()
                 INSTANCE = instance
@@ -44,82 +46,70 @@ abstract class DVDStoreDatabase : RoomDatabase() {
                 super.onCreate(db)
                 INSTANCE?.let { database ->
                     CoroutineScope(Dispatchers.IO).launch {
-                        populateDatabase(database.dvdDao())
+                        populateDatabase(database.movieDao())
                     }
                 }
             }
         }
         
-        private suspend fun populateDatabase(dvdDao: DVDDao) {
-            // Pre-populate database with sample DVDs
-            val dvds = listOf(
-                DVD(
+        private suspend fun populateDatabase(movieDao: MovieDao) {
+            // Pre-populate database with sample Movies (at least 3)
+            val calendar = Calendar.getInstance()
+            
+            val movies = listOf(
+                Movie(
+                    id = 11,
                     title = "The Shawshank Redemption",
                     director = "Frank Darabont",
-                    year = 1994,
-                    genre = "Drama",
                     price = 19.99,
-                    description = "Two imprisoned men bond over a number of years, finding solace and eventual redemption through acts of common decency."
+                    releaseDate = calendar.apply { set(1994, 8, 23) }.timeInMillis,
+                    duration = 142,
+                    genre = "Drama",
+                    isFavorite = true
                 ),
-                DVD(
+                Movie(
+                    id = 12,
                     title = "The Godfather",
                     director = "Francis Ford Coppola",
-                    year = 1972,
-                    genre = "Crime, Drama",
                     price = 24.99,
-                    description = "The aging patriarch of an organized crime dynasty transfers control of his clandestine empire to his reluctant son."
+                    releaseDate = calendar.apply { set(1972, 2, 24) }.timeInMillis,
+                    duration = 175,
+                    genre = "Crime",
+                    isFavorite = false
                 ),
-                DVD(
+                Movie(
+                    id = 13,
                     title = "The Dark Knight",
                     director = "Christopher Nolan",
-                    year = 2008,
-                    genre = "Action, Crime",
                     price = 22.99,
-                    description = "When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological tests."
+                    releaseDate = calendar.apply { set(2008, 6, 18) }.timeInMillis,
+                    duration = 152,
+                    genre = "Action",
+                    isFavorite = true
                 ),
-                DVD(
+                Movie(
+                    id = 14,
                     title = "Pulp Fiction",
                     director = "Quentin Tarantino",
-                    year = 1994,
-                    genre = "Crime, Drama",
                     price = 21.99,
-                    description = "The lives of two mob hitmen, a boxer, a gangster and his wife intertwine in four tales of violence and redemption."
+                    releaseDate = calendar.apply { set(1994, 9, 14) }.timeInMillis,
+                    duration = 154,
+                    genre = "Crime",
+                    isFavorite = false
                 ),
-                DVD(
+                Movie(
+                    id = 15,
                     title = "Forrest Gump",
                     director = "Robert Zemeckis",
-                    year = 1994,
-                    genre = "Drama, Romance",
                     price = 18.99,
-                    description = "The presidencies of Kennedy and Johnson, the Vietnam War, and other historical events unfold from the perspective of an Alabama man."
-                ),
-                DVD(
-                    title = "Inception",
-                    director = "Christopher Nolan",
-                    year = 2010,
-                    genre = "Action, Sci-Fi",
-                    price = 23.99,
-                    description = "A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea."
-                ),
-                DVD(
-                    title = "The Matrix",
-                    director = "Lana Wachowski, Lilly Wachowski",
-                    year = 1999,
-                    genre = "Action, Sci-Fi",
-                    price = 20.99,
-                    description = "A computer hacker learns from mysterious rebels about the true nature of his reality and his role in the war against its controllers."
-                ),
-                DVD(
-                    title = "Goodfellas",
-                    director = "Martin Scorsese",
-                    year = 1990,
-                    genre = "Biography, Crime",
-                    price = 19.99,
-                    description = "The story of Henry Hill and his life in the mob, covering his relationship with his wife Karen Hill and his mob partners."
+                    releaseDate = calendar.apply { set(1994, 6, 6) }.timeInMillis,
+                    duration = 142,
+                    genre = "Drama",
+                    isFavorite = true
                 )
             )
             
-            dvdDao.insertAllDVDs(dvds)
+            movieDao.insertAllMovies(movies)
         }
     }
 }

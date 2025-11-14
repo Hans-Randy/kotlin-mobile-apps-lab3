@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 data class CartItem(
     @PrimaryKey(autoGenerate = true)
     val cartItemId: Int = 0,
-    @Embedded(prefix = "dvd_")
-    val dvd: DVD,
+    @Embedded(prefix = "movie_")
+    val dvd: Movie,
     var quantity: Int = 1
 )

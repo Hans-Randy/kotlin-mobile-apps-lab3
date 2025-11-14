@@ -7,17 +7,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.dvdstore.models.DVD
-import com.example.dvdstore.ui.screens.CartScreen
-import com.example.dvdstore.ui.screens.DVDDetailScreen
-import com.example.dvdstore.ui.screens.DVDListScreen
+import com.example.dvdstore.models.Movie
+import com.example.dvdstore.ui.screens.AddEditMovieScreen
+import com.example.dvdstore.ui.screens.MovieDetailScreen
+import com.example.dvdstore.ui.screens.MovieListScreen
 import com.example.dvdstore.ui.theme.DVDStoreTheme
-import com.example.dvdstore.viewmodel.DVDViewModel
+import com.example.dvdstore.viewmodel.MovieViewModel
 
 enum class Screen {
-    DVD_LIST,
-    DVD_DETAIL,
-    CART
+    MOVIE_LIST,
+    MOVIE_DETAIL,
+    ADD_EDIT_MOVIE
 }
 
 class MainActivity : ComponentActivity() {
@@ -26,12 +26,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DVDStoreTheme {
-                DVDStoreApp(
-                    onCheckout = { total ->
+                MovieCollectionApp(
+                    onSuccess = { message ->
                         Toast.makeText(
                             this,
-                            "Order placed! Total: $${"%.2f".format(total)}",
-                            Toast.LENGTH_LONG
+                            message,
+                            Toast.LENGTH_SHORT
                         ).show()
                     }
                 )
@@ -41,64 +41,88 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun DVDStoreApp(
-    viewModel: DVDViewModel = viewModel(),
-    onCheckout: (Double) -> Unit
+fun MovieCollectionApp(
+    viewModel: MovieViewModel = viewModel(),
+    onSuccess: (String) -> Unit
 ) {
-    var currentScreen by remember { mutableStateOf(Screen.DVD_LIST) }
-    var selectedDVD by remember { mutableStateOf<DVD?>(null) }
+    var currentScreen by remember { mutableStateOf(Screen.MOVIE_LIST) }
+    var selectedMovie by remember { mutableStateOf<Movie?>(null) }
+    var isEditMode by remember { mutableStateOf(false) }
     
     // Collect state flows
-    val dvdList by viewModel.dvdList.collectAsState()
-    val cartItems by viewModel.cartItems.collectAsState()
-    val cartItemCount by viewModel.cartItemCount.collectAsState()
-    val cartTotal by viewModel.cartTotal.collectAsState()
+    val allMovies by viewModel.allMovies.collectAsState()
+    val favoriteMovies by viewModel.favoriteMovies.collectAsState()
+    val showOnlyFavorites by viewModel.showOnlyFavorites.collectAsState()
+    
+    val displayedMovies = if (showOnlyFavorites) favoriteMovies else allMovies
     
     when (currentScreen) {
-        Screen.DVD_LIST -> {
-            DVDListScreen(
-                dvdList = dvdList,
-                cartItemCount = cartItemCount,
-                onDVDClick = { dvd ->
-                    selectedDVD = dvd
-                    currentScreen = Screen.DVD_DETAIL
+        Screen.MOVIE_LIST -> {
+            MovieListScreen(
+                movieList = displayedMovies,
+                showOnlyFavorites = showOnlyFavorites,
+                onMovieClick = { movie ->
+                    selectedMovie = movie
+                    currentScreen = Screen.MOVIE_DETAIL
                 },
-                onCartClick = {
-                    currentScreen = Screen.CART
+                onAddMovieClick = {
+                    selectedMovie = null
+                    isEditMode = false
+                    currentScreen = Screen.ADD_EDIT_MOVIE
+                },
+                onDisplayAllClick = {
+                    viewModel.showAllMovies()
+                },
+                onDisplayFavoritesClick = {
+                    viewModel.showFavoriteMovies()
                 }
             )
         }
-        Screen.DVD_DETAIL -> {
-            selectedDVD?.let { dvd ->
-                DVDDetailScreen(
-                    dvd = dvd,
+        Screen.MOVIE_DETAIL -> {
+            selectedMovie?.let { movie ->
+                MovieDetailScreen(
+                    movie = movie,
                     onBackClick = {
-                        currentScreen = Screen.DVD_LIST
+                        currentScreen = Screen.MOVIE_LIST
                     },
-                    onAddToCart = {
-                        viewModel.addToCart(dvd)
-                        currentScreen = Screen.DVD_LIST
+                    onEditClick = {
+                        isEditMode = true
+                        currentScreen = Screen.ADD_EDIT_MOVIE
+                    },
+                    onDeleteClick = {
+                        viewModel.deleteMovie(movie)
+                        onSuccess("Movie deleted successfully")
+                        currentScreen = Screen.MOVIE_LIST
+                    },
+                    onToggleFavorite = {
+                        val updatedMovie = movie.copy(isFavorite = !movie.isFavorite)
+                        viewModel.updateMovie(updatedMovie)
+                        selectedMovie = updatedMovie
                     }
                 )
             }
         }
-        Screen.CART -> {
-            CartScreen(
-                cartItems = cartItems,
-                cartTotal = cartTotal,
+        Screen.ADD_EDIT_MOVIE -> {
+            AddEditMovieScreen(
+                movie = if (isEditMode) selectedMovie else null,
                 onBackClick = {
-                    currentScreen = Screen.DVD_LIST
+                    currentScreen = if (isEditMode && selectedMovie != null) {
+                        Screen.MOVIE_DETAIL
+                    } else {
+                        Screen.MOVIE_LIST
+                    }
                 },
-                onRemoveItem = { cartItem ->
-                    viewModel.removeFromCart(cartItem)
-                },
-                onUpdateQuantity = { cartItem, newQuantity ->
-                    viewModel.updateQuantity(cartItem, newQuantity)
-                },
-                onCheckout = {
-                    onCheckout(cartTotal)
-                    viewModel.clearCart()
-                    currentScreen = Screen.DVD_LIST
+                onSaveClick = { movie ->
+                    if (isEditMode) {
+                        viewModel.updateMovie(movie)
+                        onSuccess("Movie updated successfully")
+                        selectedMovie = movie
+                        currentScreen = Screen.MOVIE_DETAIL
+                    } else {
+                        viewModel.addMovie(movie)
+                        onSuccess("Movie added successfully")
+                        currentScreen = Screen.MOVIE_LIST
+                    }
                 }
             )
         }

@@ -3,15 +3,15 @@ package com.example.dvdstore.models
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "dvds")
-data class DVD(
-    @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+@Entity(tableName = "movies")
+data class Movie(
+    @PrimaryKey
+    val id: Int, // 2 digits (11-99)
     val title: String,
     val director: String,
-    val year: Int,
-    val genre: String,
-    val price: Double,
-    val description: String,
-    val imageResource: Int = 0
+    val price: Double, // Must be positive
+    val releaseDate: Long, // Store as timestamp
+    val duration: Int, // Duration in minutes (e.g., 115)
+    val genre: String, // Family, Comedy, Thriller, Action, etc.
+    val isFavorite: Boolean = false
 )

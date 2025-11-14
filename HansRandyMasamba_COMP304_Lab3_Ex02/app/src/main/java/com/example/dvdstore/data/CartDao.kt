@@ -9,7 +9,7 @@ interface CartDao {
     @Query("SELECT * FROM cart_items")
     fun getAllCartItems(): Flow<List<CartItem>>
     
-    @Query("SELECT * FROM cart_items WHERE dvd_id = :dvdId")
+    @Query("SELECT * FROM cart_items WHERE movie_id = :dvdId")
     suspend fun getCartItemByDVDId(dvdId: Int): CartItem?
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -27,6 +27,6 @@ interface CartDao {
     @Query("SELECT SUM(quantity) FROM cart_items")
     fun getCartItemCount(): Flow<Int?>
     
-    @Query("SELECT SUM(dvd_price * quantity) FROM cart_items")
+    @Query("SELECT SUM(movie_price * quantity) FROM cart_items")
     fun getCartTotal(): Flow<Double?>
 }

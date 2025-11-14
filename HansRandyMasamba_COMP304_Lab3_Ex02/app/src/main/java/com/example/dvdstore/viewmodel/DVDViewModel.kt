@@ -4,24 +4,44 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dvdstore.data.CartRepository
-import com.example.dvdstore.data.DVDRepository
-import com.example.dvdstore.data.DVDStoreDatabase
+import com.example.dvdstore.data.MovieRepository
+import com.example.dvdstore.data.MovieDatabase
 import com.example.dvdstore.models.CartItem
-import com.example.dvdstore.models.DVD
+import com.example.dvdstore.models.Movie
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class DVDViewModel(application: Application) : AndroidViewModel(application) {
+class MovieViewModel(application: Application) : AndroidViewModel(application) {
     
-    private val database = DVDStoreDatabase.getDatabase(application)
-    private val dvdRepository = DVDRepository(database.dvdDao())
+    private val database = MovieDatabase.getDatabase(application)
+    private val movieRepository = MovieRepository(database.movieDao())
     private val cartRepository = CartRepository(database.cartDao())
     
-    // DVD List as StateFlow
-    val dvdList: StateFlow<List<DVD>> = dvdRepository.allDVDs.stateIn(
+    // Filter state
+    private val _showOnlyFavorites = MutableStateFlow(false)
+    val showOnlyFavorites: StateFlow<Boolean> = _showOnlyFavorites
+    
+    // Movie List as StateFlow
+    val allMovies: StateFlow<List<Movie>> = movieRepository.allMovies.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+    
+    val favoriteMovies: StateFlow<List<Movie>> = movieRepository.favoriteMovies.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+    
+    // Current displayed movies based on filter
+    val displayedMovies: StateFlow<List<Movie>> = _showOnlyFavorites.map { showFavorites ->
+        if (showFavorites) favoriteMovies.value else allMovies.value
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
@@ -48,14 +68,26 @@ class DVDViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = 0.0
     )
     
-    fun addToCart(dvd: DVD) {
+    fun toggleFavoriteFilter() {
+        _showOnlyFavorites.value = !_showOnlyFavorites.value
+    }
+    
+    fun showAllMovies() {
+        _showOnlyFavorites.value = false
+    }
+    
+    fun showFavoriteMovies() {
+        _showOnlyFavorites.value = true
+    }
+    
+    fun addToCart(movie: Movie) {
         viewModelScope.launch {
-            val existingItem = cartRepository.getCartItemByDVDId(dvd.id)
+            val existingItem = cartRepository.getCartItemByDVDId(movie.id)
             if (existingItem != null) {
                 existingItem.quantity++
                 cartRepository.update(existingItem)
             } else {
-                cartRepository.insert(CartItem(dvd = dvd, quantity = 1))
+                cartRepository.insert(CartItem(dvd = movie, quantity = 1))
             }
         }
     }
@@ -83,27 +115,31 @@ class DVDViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     
-    // DVD Management Functions
-    fun addDVD(dvd: DVD) {
+    // Movie Management Functions
+    fun addMovie(movie: Movie) {
         viewModelScope.launch {
-            dvdRepository.insert(dvd)
+            movieRepository.insert(movie)
         }
     }
     
-    fun updateDVD(dvd: DVD) {
+    fun updateMovie(movie: Movie) {
         viewModelScope.launch {
-            dvdRepository.update(dvd)
+            movieRepository.update(movie)
         }
     }
     
-    fun deleteDVD(dvd: DVD) {
+    fun deleteMovie(movie: Movie) {
         viewModelScope.launch {
-            dvdRepository.delete(dvd)
+            movieRepository.delete(movie)
         }
     }
     
-    fun searchDVDs(query: String): StateFlow<List<DVD>> {
-        return dvdRepository.searchDVDs(query).stateIn(
+    suspend fun getMovieById(id: Int): Movie? {
+        return movieRepository.getMovieById(id)
+    }
+    
+    fun searchMovies(query: String): StateFlow<List<Movie>> {
+        return movieRepository.searchMovies(query).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
